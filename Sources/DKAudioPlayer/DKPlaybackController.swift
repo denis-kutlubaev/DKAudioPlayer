@@ -27,6 +27,7 @@ public final class DKPlaybackController {
     private let makeEngine: (URL) throws -> any DKAudioEngine
     private var engine: (any DKAudioEngine)?
     private var ticker: Task<Void, Never>?
+    private var activation: Task<Void, Never>?
     private var observers: [NSObjectProtocol] = []
     private var resumeAfterInterruption = false
 
@@ -45,10 +46,11 @@ public final class DKPlaybackController {
         #endif
     }
     isolated deinit {
-        ticker?.cancel(); engine?.stop()
+        activation?.cancel(); ticker?.cancel(); engine?.stop()
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
     }
     public func load(_ url: URL?) throws {
+        activation?.cancel(); activation = nil
         stopTicker(); engine?.stop(); engine = nil
         source = nil; currentTime = 0; duration = 0; state = .empty; resumeAfterInterruption = false
         guard let url else { return }
@@ -59,13 +61,35 @@ public final class DKPlaybackController {
         } catch { state = .failed(error.localizedDescription); throw error }
     }
     public func play() {
+        guard engine != nil, !isPlaying, activation == nil else { return }
+        #if os(iOS)
+        activation = Task { [weak self] in
+            do {
+                if #available(iOS 27.0, *) {
+                    let session = AVAudioSession.sharedInstance()
+                    try session.setCategory(.playback, mode: .default)
+                    guard try await session.activate(options: []) else { throw PlaybackFailure.cannotPlay }
+                } else {
+                    try await Task.detached {
+                        let session = AVAudioSession.sharedInstance()
+                        try session.setCategory(.playback, mode: .default)
+                        try session.setActive(true)
+                    }.value
+                }
+                guard !Task.isCancelled else { return }
+                self?.activation = nil; self?.beginPlayback()
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.activation = nil; self?.state = .failed(error.localizedDescription)
+            }
+        }
+        #else
+        beginPlayback()
+        #endif
+    }
+    private func beginPlayback() {
         guard let engine else { return }
-        if isPlaying { return }
         do {
-            #if os(iOS)
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
-            try AVAudioSession.sharedInstance().setActive(true)
-            #endif
             if state == .finished || currentTime >= duration { engine.currentTime = 0; currentTime = 0 }
             guard engine.play() else { throw PlaybackFailure.cannotPlay }
             state = .playing
@@ -80,6 +104,7 @@ public final class DKPlaybackController {
         } catch { state = .failed(error.localizedDescription); stopTicker() }
     }
     public func pause() {
+        activation?.cancel(); activation = nil
         resumeAfterInterruption = false
         engine?.pause(); stopTicker()
         if let engine { currentTime = engine.currentTime; state = .paused }

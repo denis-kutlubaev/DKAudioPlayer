@@ -41,3 +41,18 @@ import XCTest
         player.pause(); XCTAssertEqual(player.state, .paused)
     }
 }
+
+@MainActor
+extension PlaybackTests {
+    func testRepeatedPlayAndReleaseDoNotRetainController() throws {
+        let engine = Engine()
+        var player: DKPlaybackController? = DKPlaybackController(makeEngine: { _ in engine })
+        weak var released = player
+        try player?.load(URL(fileURLWithPath: "/sample.mp3"))
+        player?.play(); player?.play(); player?.pause(); player?.play()
+        player = nil
+        XCTAssertNil(released)
+        XCTAssertEqual(engine.stops, 1)
+        XCTAssertFalse(engine.isPlaying)
+    }
+}
