@@ -24,6 +24,7 @@ public final class DKPlaybackController {
     public private(set) var currentTime: TimeInterval = 0
     public private(set) var source: URL?
     public var isPlaying: Bool { state == .playing }
+    private let managesAudioSession: Bool
     private let makeEngine: (URL) throws -> any DKAudioEngine
     private var engine: (any DKAudioEngine)?
     private var ticker: Task<Void, Never>?
@@ -31,7 +32,8 @@ public final class DKPlaybackController {
     private var observers: [NSObjectProtocol] = []
     private var resumeAfterInterruption = false
 
-    public init(makeEngine: @escaping (URL) throws -> any DKAudioEngine = { try AVAudioPlayer(contentsOf: $0) }) {
+    public init(managesAudioSession: Bool = true, makeEngine: @escaping (URL) throws -> any DKAudioEngine = { try AVAudioPlayer(contentsOf: $0) }) {
+        self.managesAudioSession = managesAudioSession
         self.makeEngine = makeEngine
         #if os(iOS)
         observers.append(NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] notification in
@@ -62,6 +64,7 @@ public final class DKPlaybackController {
     }
     public func play() {
         guard engine != nil, !isPlaying, activation == nil else { return }
+        if !managesAudioSession { beginPlayback(); return }
         #if os(iOS)
         activation = Task { [weak self] in
             do {

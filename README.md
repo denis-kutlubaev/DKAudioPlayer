@@ -1,104 +1,33 @@
 # DKAudioPlayer
 
-[![CI Status](http://img.shields.io/travis/denis.kutlubaev@rubetek.com/DKAudioPlayer.svg?style=flat)](https://travis-ci.org/denis.kutlubaev@rubetek.com/DKAudioPlayer)
-[![Version](https://img.shields.io/cocoapods/v/DKAudioPlayer.svg?style=flat)](http://cocoapods.org/pods/DKAudioPlayer)
-[![License](https://img.shields.io/cocoapods/l/DKAudioPlayer.svg?style=flat)](http://cocoapods.org/pods/DKAudioPlayer)
-[![Platform](https://img.shields.io/cocoapods/p/DKAudioPlayer.svg?style=flat)](http://cocoapods.org/pods/DKAudioPlayer)
+A Swift audio engine for local files, independent of presentation. The root Swift
+Package exposes `DKPlaybackController` on iOS 17+ and macOS 14+. It uses AVAudioPlayer
+and Observation; clients can build native SwiftUI or UIKit controls around its state.
 
-Audio player component for iOS (both iPhone and iPad) with neat and flexible interface design. It can be added as a header view to the table view.
+```swift
+@State private var player = DKPlaybackController()
 
-## GIF demo
-
-<p align="center"><img src="https://github.com/wzbozon/DKAudioPlayer/blob/master/audioplayer.gif?raw=true"></p>
-
-## Youtube demo
-
-<a href="http://youtu.be/By0qU4dhHZ0">Watch</a>
-
-## ScreenShot
-
-<p align="center"><img src="https://github.com/wzbozon/DKAudioPlayer/blob/master/SmallScreenshot.png?raw=true"></p>
-
-## Requirements
-
-Tested on iOS 9 and higher. But probably it supports iOS 6 and higher.
-
-## Installation
-
-DKAudioPlayer is available through [CocoaPods](http://cocoapods.org). To install
-it, simply add the following line to your Podfile:
-
-```ruby
-pod 'DKAudioPlayer'
+// Configure a local source; a missing/invalid replacement clears the previous one.
+try player.load(fileURL)
+player.play()
+player.pause()
+player.seek(to: 12.375)
+try player.load(nil)
 ```
 
-## How to use
+Observe `state`, `source`, `isPlaying`, `currentTime` and `duration`. States include
+empty, ready, playing, paused, finished and failed(message). All control is on the
+main actor. iOS audio-session activation is asynchronous (iOS 27 API or a background
+fallback), and cancelling or replacing a source cancels pending activation. Set
+`managesAudioSession: false` when the embedding app owns session activation.
 
-There is a sample project of a universal app for iPhone and iPad. Player can stretch to the width of a parent View Controller.
+The library handles interruptions, headphone disconnection, bounded fractional
+seeking and one cancellable playback clock. The embedding app owns UI, Premium,
+selection, download storage, Now Playing metadata and remote-command integration.
+Hiding a view does not stop the engine. Releasing it cancels its clock and observers.
 
-First you create an instance of a player object: 
-```
-- (void)viewDidLoad
-{
-    [super viewDidLoad];
-    
-    NSString *audioFilePath = [[NSBundle mainBundle] pathForResource:@"sample.mp3" ofType:nil];
-    
-    if ( audioFilePath ) {
-        
-        // The width of a player is equal to the width of a parent view
-        self.audioPlayer = [[DKAudioPlayer alloc] initWithAudioFilePath:audioFilePath width:self.view.frame.size.width height:0];
-        
-        // Setting the origin of an audio player
-        CGRect frame = self.audioPlayer.frame;
-        frame.origin = CGPointMake(0, self.view.frame.size.height - self.tabBarController.tabBar.frame.size.height);
-        self.audioPlayer.frame = frame;
-        
-        // Adding player on a view
-        [self.view addSubview:self.audioPlayer];
-    }
-}
-```
+Run `swift test` for engine regression tests. An injectable `DKAudioEngine` enables
+deterministic tests without audio hardware. The legacy nested package/example is
+retained for existing users; the new root package does not compile that presentation.
 
-Then on some action you can just show or hide the player: 
-```
-- (void)viewDidAppear:(BOOL)animated
-{
-    [super viewDidAppear:animated];
-    
-    if (! self.audioPlayer.isVisible) {
-        [self.audioPlayer showAnimated:YES];
-    }
-}
-
-
-- (IBAction)showHideClicked:(id)sender
-{
-    if (self.audioPlayer.isVisible) {
-        [self.audioPlayer hideAnimated:YES];
-    }
-    else {
-        [self.audioPlayer showAnimated:YES];
-    }
-}
-```
-
-It works in background if you add this to your application plist file: 
-
-Required background modes = App plays audio or streams audio/video using AirPlay
-
-```
-<key>UIBackgroundModes</key>
-<array>
-<string>audio</string>
-</array>
-```
-
-## Author
-
-Denis Kutlubaev, kutlubaev.denis@gmail.com
-
-## License
-
-DKAudioPlayer is available under the MIT license. See the LICENSE file for more info.
-
+MIT licensed. Copyright Denis Kutlubaev and contributors; see LICENSE.

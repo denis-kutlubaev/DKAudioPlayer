@@ -11,7 +11,7 @@ import XCTest
         func stop() { stops += 1; isPlaying = false }
     }
     func testFractionalSeekAndBounds() throws {
-        let engine = Engine(), player = DKPlaybackController(makeEngine: { _ in engine })
+        let engine = Engine(), player = DKPlaybackController(managesAudioSession: false, makeEngine: { _ in engine })
         try player.load(URL(fileURLWithPath: "/sample.mp3"))
         player.seek(to: 4.375); XCTAssertEqual(engine.currentTime, 4.375)
         player.seek(to: -1); XCTAssertEqual(engine.currentTime, 0)
@@ -19,19 +19,19 @@ import XCTest
         player.seek(to: .nan); XCTAssertEqual(engine.currentTime, 50)
     }
     func testSourceReplacementAndClear() throws {
-        let engine = Engine(), player = DKPlaybackController(makeEngine: { _ in engine })
+        let engine = Engine(), player = DKPlaybackController(managesAudioSession: false, makeEngine: { _ in engine })
         try player.load(URL(fileURLWithPath: "/sample.mp3")); player.seek(to: 7)
         try player.load(nil)
         XCTAssertEqual(engine.stops, 1); XCTAssertEqual(player.state, .empty)
         XCTAssertEqual(player.currentTime, 0); XCTAssertEqual(player.duration, 0)
     }
     func testInvalidSourceLeavesNoPreviousAudio() throws {
-        let player = DKPlaybackController(makeEngine: { _ in throw NSError(domain: "test", code: 1) })
+        let player = DKPlaybackController(managesAudioSession: false, makeEngine: { _ in throw NSError(domain: "test", code: 1) })
         XCTAssertThrowsError(try player.load(URL(fileURLWithPath: "/missing")))
         XCTAssertNil(player.source); XCTAssertEqual(player.duration, 0)
     }
     func testPauseInterruptionAndCompletion() throws {
-        let engine = Engine(), player = DKPlaybackController(makeEngine: { _ in engine })
+        let engine = Engine(), player = DKPlaybackController(managesAudioSession: false, makeEngine: { _ in engine })
         try player.load(URL(fileURLWithPath: "/sample.mp3")); player.play()
         XCTAssertTrue(player.isPlaying)
         player.interruption(began: true, shouldResume: false); XCTAssertEqual(player.state, .paused)
@@ -46,7 +46,7 @@ import XCTest
 extension PlaybackTests {
     func testRepeatedPlayAndReleaseDoNotRetainController() throws {
         let engine = Engine()
-        var player: DKPlaybackController? = DKPlaybackController(makeEngine: { _ in engine })
+        var player: DKPlaybackController? = DKPlaybackController(managesAudioSession: false, makeEngine: { _ in engine })
         weak var released = player
         try player?.load(URL(fileURLWithPath: "/sample.mp3"))
         player?.play(); player?.play(); player?.pause(); player?.play()
